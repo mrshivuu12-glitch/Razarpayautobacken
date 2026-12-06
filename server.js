@@ -5,14 +5,14 @@ const crypto = require('crypto');
 const app = express();
 app.use(express.json());
 
-// Vercel Environment Variables se keys uthayega
+// Vercel Dashboard ke Environment Variables se keys uthayega
 const razorpay = new Razorpay({
   key_id: process.env.RAZORPAY_KEY_ID,
   key_secret: process.env.RAZORPAY_KEY_SECRET
 });
 
 const webhookSecret = process.env.WEBHOOK_SECRET;
-let userDatabase = {}; 
+let userDatabase = {}; // Temporary memory (Testing ke liye)
 
 app.post('/api/create-subscription', async (req, res) => {
   try {
@@ -35,22 +35,24 @@ app.post('/api/webhook', (req, res) => {
   const expectedSignature = crypto.createHmac('sha256', webhookSecret)
     .update(JSON.stringify(req.body)).digest('hex');
 
-  if (signature !== expectedSignature) return res.status(400).send('Invalid signature');
+  if (signature !== expectedSignature) {
+    return res.status(400).send('Invalid signature');
+  }
 
   if (req.body.event === 'subscription.authenticated' || req.body.event === 'subscription.charged') {
     const userId = req.body.payload.subscription.entity.notes.user_id; 
     if (userId && userDatabase[userId]) {
       userDatabase[userId].status = "active";
-      console.log(`✅ SUCCESS: User ${userId} is ACTIVE!`);
+      console.log(`✅ SUCCESS: User ${userId} is now ACTIVE!`);
     }
   }
   res.status(200).send('OK');
 });
 
 app.get('/api/check-status', (req, res) => {
-    const userId = req.query.user_id;
-    res.json({ status: userDatabase[userId] ? userDatabase[userId].status : "not_found" });
+  const userId = req.query.user_id;
+  res.json({ status: userDatabase[userId] ? userDatabase[userId].status : "not_found" });
 });
 
-// Vercel ke liye app.listen nahi hota, export hota hai
+// Vercel ke liye app.listen nahi hota
 module.exports = app;
